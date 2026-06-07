@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>BASE SUKI — LoRa</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;400;600;700;900&display=swap" rel="stylesheet"/>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg:        #0a0c0f; --panel:  #111720; --border: #1e2a38;
+    --accent:    #e8372a; --accent2: #f5a623; --ok:    #2ecc71;
+    --info:      #3da8d8; --gps:    #a855f7;
+    --txt:       #cdd6e0; --txt-dim: #4a5a6a; --txt-bright: #edf2f7;
+    --bg3:       #141a22;
+    --mono: 'Share Tech Mono', monospace;
+    --sans: 'Barlow Condensed', sans-serif;
+    --glow-red:   0 0 12px rgba(232,55,42,0.6);
+    --glow-green: 0 0 12px rgba(46,204,113,0.5);
+    --glow-gps:   0 0 16px rgba(168,85,247,0.5);
+  }
+  html, body { height:100%; background:var(--bg); color:var(--txt); font-family:var(--sans); overflow:hidden; }
+  body::before {
+    content:''; position:fixed; inset:0; z-index:0;
+    background-image: linear-gradient(rgba(30,42,56,0.25) 1px,transparent 1px), linear-gradient(90deg,rgba(30,42,56,0.25) 1px,transparent 1px);
+    background-size:40px 40px; pointer-events:none;
+  }
+  .shell { position:relative; z-index:1; height:100vh; display:grid; grid-template-rows:64px 1fr 80px; }
+
+  /* Topbar */
+  .topbar { display:flex; align-items:center; justify-content:space-between; padding:0 24px; background:var(--panel); border-bottom:1px solid var(--border); }
+  .logo { display:flex; align-items:center; gap:12px; }
+  .logo-icon { width:32px; height:32px; }
+  .logo-icon svg { width:100%; height:100%; }
+  .logo-text { font-family:var(--sans); font-weight:900; font-size:18px; letter-spacing:3px; text-transform:uppercase; color:var(--txt-bright); }
+  .logo-text span { color:var(--accent); }
+  .status-bar { display:flex; align-items:center; gap:20px; }
+  .status-pill { display:flex; align-items:center; gap:8px; padding:5px 14px; border-radius:2px; border:1px solid var(--border); font-size:12px; letter-spacing:1.5px; text-transform:uppercase; font-weight:600; font-family:var(--mono); transition:all 0.3s; }
+  .status-pill.connected    { border-color:var(--ok);    color:var(--ok);    box-shadow:var(--glow-green); }
+  .status-pill.disconnected { border-color:var(--accent); color:var(--accent); box-shadow:var(--glow-red); }
+  .dot { width:7px; height:7px; border-radius:50%; background:currentColor; animation:pulse-dot 1.4s ease-in-out infinite; }
+  .status-pill.disconnected .dot { animation:none; }
+  @keyframes pulse-dot { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(0.7)} }
+  .time-display { font-family:var(--mono); font-size:13px; color:var(--txt-dim); letter-spacing:1px; }
+
+  /* Mensajes */
+  .messages-area { overflow-y:auto; padding:20px 24px; display:flex; flex-direction:column; gap:10px; scroll-behavior:smooth; }
+  .messages-area::-webkit-scrollbar { width:4px; }
+  .messages-area::-webkit-scrollbar-thumb { background:var(--border); border-radius:2px; }
+  .empty-state { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; opacity:0.25; pointer-events:none; user-select:none; }
+  .empty-state svg { width:48px; height:48px; }
+  .empty-state p { font-size:13px; letter-spacing:2px; text-transform:uppercase; font-family:var(--mono); }
+
+  .msg { display:flex; flex-direction:column; gap:4px; max-width:75%; animation:slide-in 0.25s ease; }
+  @keyframes slide-in { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+  .msg.incoming { align-self:flex-start; }
+  .msg.outgoing { align-self:flex-end; }
+  .msg.gps      { align-self:flex-start; max-width:85%; }
+
+  .msg-meta { font-size:11px; letter-spacing:1.5px; text-transform:uppercase; font-family:var(--mono); color:var(--txt-dim); display:flex; align-items:center; gap:8px; }
+  .msg.incoming .msg-meta { color:var(--accent2); }
+  .msg.outgoing .msg-meta { color:var(--info); justify-content:flex-end; }
+  .msg.gps      .msg-meta { color:var(--gps); }
+
+  .msg-bubble { padding:10px 16px; border-radius:3px; font-family:var(--mono); font-size:14px; line-height:1.5; word-break:break-word; }
+  .msg.incoming .msg-bubble { background:rgba(245,166,35,0.08); border:1px solid rgba(245,166,35,0.3); border-left:3px solid var(--accent2); color:var(--txt-bright); }
+  .msg.outgoing .msg-bubble { background:rgba(61,168,216,0.08); border:1px solid rgba(61,168,216,0.25); border-right:3px solid var(--info); color:var(--txt-bright); }
+
+  /* Burbuja GPS especial */
+  .msg.gps .msg-bubble {
+    background:rgba(168,85,247,0.08);
+    border:1px solid rgba(168,85,247,0.35);
+    border-left:3px solid var(--gps);
+    color:var(--txt-bright);
+  }
+  .gps-card { display:flex; flex-direction:column; gap:8px; }
+  .gps-coords { font-size:15px; color:var(--txt-bright); }
+  .gps-coords span { color:var(--gps); }
+  .gps-sats { font-size:11px; color:var(--txt-dim); }
+  .btn-map {
+    display:inline-flex; align-items:center; gap:6px;
+    padding:6px 14px; border-radius:2px;
+    background:rgba(168,85,247,0.15); border:1px solid rgba(168,85,247,0.4);
+    color:var(--gps); font-family:var(--mono); font-size:12px;
+    text-decoration:none; letter-spacing:1px; text-transform:uppercase;
+    transition:background 0.2s, box-shadow 0.2s;
+    width:fit-content;
+  }
+  .btn-map:hover { background:rgba(168,85,247,0.25); box-shadow:var(--glow-gps); }
+
+  /* GPS sin fix */
+  .gps-nofix { color:var(--accent); font-size:13px; }
+
+  .msg.system { align-self:center; max-width:90%; }
+  .msg.system .msg-bubble { background:transparent; border:1px dashed var(--border); color:var(--txt-dim); font-size:11px; letter-spacing:1px; text-align:center; padding:6px 14px; }
+
+  .sos-badge { display:inline-block; background:var(--accent); color:#fff; font-size:9px; font-weight:700; letter-spacing:2px; padding:2px 6px; border-radius:2px; animation:sos-pulse 0.8s ease-in-out infinite alternate; box-shadow:var(--glow-red); }
+  @keyframes sos-pulse { from{background:var(--accent)} to{background:#c0392b} }
+  .rssi-tag { font-size:10px; color:var(--txt-dim); }
+
+  /* Input */
+  .input-bar { display:flex; align-items:center; padding:12px 24px; background:var(--panel); border-top:1px solid var(--border); }
+  .input-prefix { background:var(--bg3); border:1px solid var(--border); border-right:none; padding:0 14px; height:44px; display:flex; align-items:center; font-family:var(--mono); font-size:13px; color:var(--info); letter-spacing:1px; border-radius:2px 0 0 2px; flex-shrink:0; }
+  #msgInput { flex:1; height:44px; background:var(--bg3); border:1px solid var(--border); border-right:none; color:var(--txt-bright); font-family:var(--mono); font-size:14px; padding:0 16px; outline:none; transition:border-color 0.2s; caret-color:var(--info); }
+  #msgInput::placeholder { color:var(--txt-dim); }
+  #msgInput:focus { border-color:var(--info); background:rgba(61,168,216,0.04); }
+  #msgInput:disabled { opacity:0.4; cursor:not-allowed; }
+  .btn-send { height:44px; padding:0 24px; background:var(--accent); border:1px solid var(--accent); color:#fff; font-family:var(--sans); font-weight:700; font-size:13px; letter-spacing:2px; text-transform:uppercase; cursor:pointer; border-radius:0 2px 2px 0; transition:background 0.15s; flex-shrink:0; }
+  .btn-send:hover:not(:disabled) { background:#c0392b; box-shadow:var(--glow-red); }
+  .btn-send:disabled { opacity:0.35; cursor:not-allowed; }
+  #anchor { height:1px; flex-shrink:0; }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <header class="topbar">
+    <div class="logo">
+      <div class="logo-text">BASE <span>SUKI</span></div>
+    </div>
+    <div class="status-bar">
+      <div class="status-pill disconnected" id="statusPill">
+        <span class="dot"></span><span id="statusText">SIN SEÑAL</span>
+      </div>
+      <div class="time-display" id="clock">--:--:--</div>
+    </div>
+  </header>
+
+  <main class="messages-area" id="messagesArea">
+    <div class="empty-state" id="emptyState">
+      <svg viewBox="0 0 48 48" fill="none">
+        <circle cx="24" cy="30" r="4" fill="currentColor"/>
+        <path d="M14 20 Q24 10 34 20" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+        <path d="M7 13 Q24 1 41 13" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.5"/>
+      </svg>
+      <p>Esperando transmisión del campo</p>
+    </div>
+    <div id="anchor"></div>
+  </main>
+
+  <footer class="input-bar">
+    <div class="input-prefix">BASE →</div>
+    <input type="text" id="msgInput" placeholder="Escribe una respuesta y presiona Enter..." autocomplete="off" maxlength="120" disabled/>
+    <button class="btn-send" id="btnSend" disabled>ENVIAR</button>
+  </footer>
+</div>
+
+<script>
+const WS_URL       = 'ws://localhost:3000';
+const messagesArea = document.getElementById('messagesArea');
+const anchor       = document.getElementById('anchor');
+const statusPill   = document.getElementById('statusPill');
+const statusText   = document.getElementById('statusText');
+const msgInput     = document.getElementById('msgInput');
+const btnSend      = document.getElementById('btnSend');
+const clock        = document.getElementById('clock');
+let ws = null;
+
+// ── Reloj ──────────────────────────────────────────────────
+setInterval(() => { clock.textContent = new Date().toTimeString().slice(0,8); }, 1000);
+clock.textContent = new Date().toTimeString().slice(0,8);
+
+// ── Helpers ───────────────────────────────────────────────
+function setUIConnected(state) {
+  statusPill.className = 'status-pill ' + (state ? 'connected' : 'disconnected');
+  statusText.textContent = state ? 'V2 CONECTADO' : 'SIN SEÑAL';
+  msgInput.disabled = !state;
+  btnSend.disabled  = !state;
+  if (state) msgInput.focus();
+}
+function scrollToBottom() { anchor.scrollIntoView({ behavior:'smooth' }); }
+function removeEmptyState() { const e = document.getElementById('emptyState'); if(e) e.remove(); }
+function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function ts() { return new Date().toTimeString().slice(0,8); }
+
+// ── Mensaje de texto normal ──
+function addMessage({ direction, sender, text, rssi }) {
+  removeEmptyState();
+  const isSOS = /\bSOS\b/i.test(text);
+  const div = document.createElement('div');
+  div.className = 'msg ' + direction;
+  let meta = '';
+  if (direction === 'incoming') {
+    meta = `<div class="msg-meta">
+      ${isSOS ? '<span class="sos-badge">SOS</span>' : ''}
+      <span>${escHtml(sender)}</span>
+      ${rssi !== undefined ? `<span class="rssi-tag">RSSI ${rssi} dBm</span>` : ''}
+      <span>${ts()}</span>
+    </div>`;
+  } else {
+    meta = `<div class="msg-meta"><span>${ts()}</span><span>${escHtml(sender)}</span></div>`;
+  }
+  div.innerHTML = `${meta}<div class="msg-bubble">${escHtml(text)}</div>`;
+  messagesArea.insertBefore(div, anchor);
+  scrollToBottom();
+  if (isSOS) {
+    document.title = '🚨 SOS — CENTRAL RESCATE';
+    setTimeout(() => { document.title = 'Central de Rescate — LoRa'; }, 5000);
+  }
+}
+
+// ── Mensaje GPS especial ───────────────────────────────────
+function addGPSMessage({ lat, lng, sats, rssi }) {
+  removeEmptyState();
+  const div = document.createElement('div');
+  div.className = 'msg gps';
+
+  const mapsUrl = `https://www.google.com/maps?q=${lat},${lng}`;
+  const wazeUrl = `https://waze.com/ul?ll=${lat},${lng}&navigate=yes`;
+
+  div.innerHTML = `
+    <div class="msg-meta">
+      <span>📍 CAMPO (V1)</span>
+      ${rssi !== undefined ? `<span class="rssi-tag">RSSI ${rssi} dBm</span>` : ''}
+      <span>${ts()}</span>
+    </div>
+    <div class="msg-bubble">
+      <div class="gps-card">
+        <div class="gps-coords">
+          Lat: <span>${lat}</span><br>
+          Lng: <span>${lng}</span>
+        </div>
+        ${sats ? `<div class="gps-sats">Satélites: ${sats}</div>` : ''}
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;">
+          <a class="btn-map" href="${mapsUrl}" target="_blank">▶ Google Maps</a>
+          <a class="btn-map" href="${wazeUrl}" target="_blank">▶ Waze</a>
+        </div>
+      </div>
+    </div>`;
+  messagesArea.insertBefore(div, anchor);
+  scrollToBottom();
+
+  // Alerta visual y sonora
+  document.title = '📍 GPS RECIBIDO — CENTRAL RESCATE';
+  setTimeout(() => { document.title = 'Central de Rescate — LoRa'; }, 8000);
+}
+
+// ── GPS sin fix ────────────────────────────────────────────
+function addGPSNoFix(rssi) {
+  removeEmptyState();
+  const div = document.createElement('div');
+  div.className = 'msg gps';
+  div.innerHTML = `
+    <div class="msg-meta"><span>📍 CAMPO (V1)</span><span>${ts()}</span></div>
+    <div class="msg-bubble">
+      <div class="gps-nofix">⚠ Sin señal GPS — el dispositivo no tiene fix satelital todavía</div>
+    </div>`;
+  messagesArea.insertBefore(div, anchor);
+  scrollToBottom();
+}
+
+// ── Mensaje de sistema ─────────────────────────────────────
+function addSystemMsg(text) {
+  removeEmptyState();
+  const div = document.createElement('div');
+  div.className = 'msg system';
+  div.innerHTML = `<div class="msg-bubble">${escHtml(text)}</div>`;
+  messagesArea.insertBefore(div, anchor);
+  scrollToBottom();
+}
+
+// ── Parser de líneas del Serial ───────────────────────────
+// Formatos enviados por el V2:
+//   [RX-MSG] "texto" RSSI:-85        → mensaje de texto del V1
+//   [RX-MSG] "GPS:-33.4,−70.6,sat:8" RSSI:-85  → GPS del V1
+//   [TX-OK] "texto"                  → confirmación de envío
+function parseSerialLine(line) {
+  line = line.replace(/\r/g, '').trim();
+  if (!line) return;
+
+  console.log('parseSerialLine:', line);
+
+  if (line.startsWith('MSG|')) {
+    var parts = line.split('|');
+    console.log('MSG parts:', parts);
+    if (parts.length < 3) { console.log('MSG: partes insuficientes'); return; }
+    var contenido = parts[1].trim();
+    var rssi      = parseInt(parts[2]);
+
+    if (!contenido) { console.log('MSG: contenido vacío'); return; }
+
+    var gpsMatch = contenido.match(/^GPS:([-\d.]+),([-\d.]+),sat:(\d+)$/);
+    if (gpsMatch) {
+      addGPSMessage({ lat: parseFloat(gpsMatch[1]), lng: parseFloat(gpsMatch[2]), sats: parseInt(gpsMatch[3]), rssi: rssi });
+      return;
+    }
+    if (contenido === 'GPS:SIN_FIX') {
+      addGPSNoFix(rssi);
+      return;
+    }
+
+    console.log('Mostrando mensaje:', contenido, 'RSSI:', rssi);
+    addMessage({ direction: 'incoming', sender: 'CAMPO (V1)', text: contenido, rssi: rssi });
+    return;
+  }
+
+  console.log('Línea ignorada:', line);
+}
+
+// ── Envío desde la página ─────────────────────────────────
+function sendMessage() {
+  const text = msgInput.value.trim();
+  if (!text || !ws || ws.readyState !== WebSocket.OPEN) return;
+  ws.send(text);
+  addMessage({ direction:'outgoing', sender:'BASE', text });
+  msgInput.value = '';
+  msgInput.focus();
+}
+btnSend.addEventListener('click', sendMessage);
+msgInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+});
+
+// ── WebSocket ─────────────────────────────────────────────
+function connectWS() {
+  ws = new WebSocket(WS_URL);
+
+  ws.onopen = function() {
+    addSystemMsg('── Servidor conectado ──');
+  };
+
+  ws.onmessage = function(event) {
+    var msg;
+    try {
+      msg = JSON.parse(event.data);
+    } catch(e) {
+      console.error('JSON parse error:', e, event.data);
+      return;
+    }
+
+    if (!msg || !msg.type) return;
+
+    if (msg.type === 'status') {
+      setUIConnected(msg.data === 'connected');
+      addSystemMsg(msg.data === 'connected'
+        ? '── V2 conectado por USB ──'
+        : '── V2 desconectado ──');
+
+    } else if (msg.type === 'serial') {
+      console.log('Serial recibido:', msg.data);
+      parseSerialLine(msg.data);
+
+    } else if (msg.type === 'error') {
+      addSystemMsg('⚠ ' + msg.data);
+    }
+  };
+
+  ws.onerror = function(err) {
+    console.error('WebSocket error:', err);
+  };
+
+  ws.onclose = function() {
+    setUIConnected(false);
+    addSystemMsg('── Servidor desconectado — reintentando... ──');
+    setTimeout(connectWS, 3000);
+  };
+}
+connectWS();
+</script>
+</body>
+</html>

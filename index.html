@@ -156,11 +156,11 @@ const btnSend      = document.getElementById('btnSend');
 const clock        = document.getElementById('clock');
 let ws = null;
 
-// ── Reloj ──────────────────────────────────────────────────
+//Reloj 
 setInterval(() => { clock.textContent = new Date().toTimeString().slice(0,8); }, 1000);
 clock.textContent = new Date().toTimeString().slice(0,8);
 
-// ── Helpers ───────────────────────────────────────────────
+//Helpers 
 function setUIConnected(state) {
   statusPill.className = 'status-pill ' + (state ? 'connected' : 'disconnected');
   statusText.textContent = state ? 'V2 CONECTADO' : 'SIN SEÑAL';
@@ -173,7 +173,7 @@ function removeEmptyState() { const e = document.getElementById('emptyState'); i
 function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function ts() { return new Date().toTimeString().slice(0,8); }
 
-// ── Mensaje de texto normal ──
+//Mensaje de texto normal
 function addMessage({ direction, sender, text, rssi }) {
   removeEmptyState();
   const isSOS = /\bSOS\b/i.test(text);
@@ -199,7 +199,7 @@ function addMessage({ direction, sender, text, rssi }) {
   }
 }
 
-// ── Mensaje GPS especial ───────────────────────────────────
+//Mensaje GPS especial 
 function addGPSMessage({ lat, lng, sats, rssi }) {
   removeEmptyState();
   const div = document.createElement('div');
@@ -235,7 +235,7 @@ function addGPSMessage({ lat, lng, sats, rssi }) {
   setTimeout(() => { document.title = 'Central de Rescate — LoRa'; }, 8000);
 }
 
-// ── GPS sin fix ────────────────────────────────────────────
+//GPS sin fix
 function addGPSNoFix(rssi) {
   removeEmptyState();
   const div = document.createElement('div');
@@ -249,7 +249,7 @@ function addGPSNoFix(rssi) {
   scrollToBottom();
 }
 
-// ── Mensaje de sistema ─────────────────────────────────────
+//Mensaje de sistema
 function addSystemMsg(text) {
   removeEmptyState();
   const div = document.createElement('div');
@@ -259,7 +259,7 @@ function addSystemMsg(text) {
   scrollToBottom();
 }
 
-// ── Parser de líneas del Serial ───────────────────────────
+// Parser de líneas del Serial
 // Formatos enviados por el V2:
 //   [RX-MSG] "texto" RSSI:-85        → mensaje de texto del V1
 //   [RX-MSG] "GPS:-33.4,−70.6,sat:8" RSSI:-85  → GPS del V1
@@ -297,7 +297,7 @@ function parseSerialLine(line) {
   console.log('Línea ignorada:', line);
 }
 
-// ── Envío desde la página ─────────────────────────────────
+//Envío desde la página
 function sendMessage() {
   const text = msgInput.value.trim();
   if (!text || !ws || ws.readyState !== WebSocket.OPEN) return;
@@ -311,7 +311,7 @@ msgInput.addEventListener('keydown', e => {
   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
 });
 
-// ── WebSocket ─────────────────────────────────────────────
+//WebSocket
 function connectWS() {
   ws = new WebSocket(WS_URL);
 
